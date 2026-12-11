@@ -1,0 +1,68 @@
+name: Build THE TIPESE Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Test and build Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python for regression tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Extract the Android project
+        run: |
+          mkdir -p android
+          tar -xzf android-source.tar.gz -C android
+
+      - name: Run offline regression tests
+        working-directory: android
+        run: python -m unittest discover -s . -p "test_core.py" -v
+
+      - name: Build a debug APK on the hosted runner
+        id: buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1.2.0
+        with:
+          command: buildozer -v android debug
+          repository_root: android
+          workdir: android
+          buildozer_version: stable
+
+      - name: Verify that an APK was produced
+        env:
+          APK_PATH: ${{ steps.buildozer.outputs.filename }}
+        run: |
+          test -n "$APK_PATH"
+          test -f "$APK_PATH"
+          case "$APK_PATH" in
+            *.apk) ;;
+            *) echo "Build output is not an APK: $APK_PATH"; exit 1 ;;
+          esac
+          echo "APK ready: $APK_PATH"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: THE-TIPESE-Android-APK
+          path: ${{ steps.buildozer.outputs.filename }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach APK to version release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.buildozer.outputs.filename }}
