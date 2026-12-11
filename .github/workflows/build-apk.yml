@@ -18,6 +18,13 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Extract Android project source
+        run: |
+          mkdir -p android
+          tar -xzf android-source.tar.gz -C android
+          test -f android/main.py
+          test -f android/buildozer.spec
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
