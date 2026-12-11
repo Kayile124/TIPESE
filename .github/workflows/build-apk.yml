@@ -22,8 +22,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
-          cache-dependency-path: android/requirements-android-build.txt
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
